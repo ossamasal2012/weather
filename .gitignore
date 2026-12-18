@@ -3,6 +3,11 @@ node_modules/
 
 # Production build
 dist/
+release-assets/
+
+# Keystores (never commit signing keys)
+*.keystore
+*.jks
 
 # Environment files
 .env

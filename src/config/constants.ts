@@ -17,10 +17,9 @@ export const APP_VERSION_NAME = '1.1.5';
 export const APP_VERSION_CODE = 7;
 
 /**
- * TODO: The Android `github` flavor included an in-app APK self-updater via a
- * Cloudflare Worker proxy (`UpdateManager`, `UpdateDownloadManager`,
- * `DownloadCompleteReceiver`). APK downloading and installation do not apply
- * to a web application (mirroring the original `uptodown` flavor where
- * `SELF_UPDATE_ENABLED` is `false`), so self-updates are intentionally disabled.
+ * In-app APK self-updates run natively inside the Android `github` build flavor
+ * (`android/app/src/github/java/com/osama/weather/SelfUpdateManager.java`) and
+ * are disabled on the web and in the `uptodown` flavor. Keep `APP_VERSION_NAME`
+ * and `APP_VERSION_CODE` aligned with `android/app/build.gradle.kts`.
  */
 export const SELF_UPDATE_ENABLED = false;

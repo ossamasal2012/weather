@@ -78,7 +78,7 @@ export function AppShell({
   const activeTab: AppRoute = route === 'privacy_policy' ? 'settings' : route;
 
   return (
-    <div className="relative flex min-h-dvh w-full flex-col overflow-x-clip">
+    <div className="relative flex min-h-dvh w-full flex-col overflow-x-clip pt-[env(safe-area-inset-top,0px)]">
       <WeatherBackground condition={condition} timeOfDay={timeOfDay} dimmed={isSubScreen} />
 
       {/* Desktop persistent 3-zone top bar */}
