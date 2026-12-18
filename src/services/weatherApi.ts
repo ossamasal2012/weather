@@ -1,0 +1,316 @@
+import { API_CONFIG } from '../config/constants';
+import type {
+  DailyDto,
+  ForecastResponseDto,
+  HourlyDto,
+  Minutely15Dto,
+} from '../types/dto';
+import type {
+  CurrentConditions,
+  DailyEntry,
+  HourlyEntry,
+  MinutelyEntry,
+  WeatherBundle,
+} from '../types/weather';
+import { parseEpochSeconds } from '../utils/formatters';
+import { fetchJsonWithTimeout } from './http';
+
+const DAILY_PARAMS = [
+  'weather_code',
+  'temperature_2m_max',
+  'temperature_2m_min',
+  'apparent_temperature_max',
+  'uv_index_max',
+  'apparent_temperature_min',
+  'uv_index_clear_sky_max',
+  'wind_speed_10m_max',
+  'wind_gusts_10m_max',
+  'wind_direction_10m_dominant',
+  'shortwave_radiation_sum',
+  'et0_fao_evapotranspiration',
+  'moon_phase',
+  'sunshine_duration',
+  'daylight_duration',
+  'sunset',
+  'sunrise',
+  'precipitation_probability_max',
+  'precipitation_hours',
+  'precipitation_sum',
+  'snowfall_sum',
+  'showers_sum',
+  'rain_sum',
+];
+
+const HOURLY_PARAMS = [
+  'temperature_2m',
+  'relative_humidity_2m',
+  'dew_point_2m',
+  'apparent_temperature',
+  'precipitation_probability',
+  'precipitation',
+  'rain',
+  'showers',
+  'snowfall',
+  'snow_depth',
+  'vapour_pressure_deficit',
+  'et0_fao_evapotranspiration',
+  'evapotranspiration',
+  'visibility',
+  'cloud_cover_high',
+  'cloud_cover_low',
+  'cloud_cover_mid',
+  'cloud_cover',
+  'surface_pressure',
+  'pressure_msl',
+  'weather_code',
+  'wind_speed_10m',
+  'wind_speed_80m',
+  'wind_speed_120m',
+  'wind_speed_180m',
+  'wind_direction_10m',
+  'wind_direction_80m',
+  'wind_direction_120m',
+  'wind_direction_180m',
+  'wind_gusts_10m',
+  'temperature_80m',
+  'temperature_120m',
+  'temperature_180m',
+  'soil_temperature_0cm',
+  'soil_temperature_6cm',
+  'soil_temperature_18cm',
+  'soil_temperature_54cm',
+  'soil_moisture_0_to_1cm',
+  'soil_moisture_1_to_3cm',
+  'soil_moisture_3_to_9cm',
+  'soil_moisture_9_to_27cm',
+  'soil_moisture_27_to_81cm',
+  'uv_index',
+  'is_day',
+  'uv_index_clear_sky',
+  'sunshine_duration',
+  'wet_bulb_temperature_2m',
+  'total_column_integrated_water_vapour',
+  'boundary_layer_height',
+  'freezing_level_height',
+  'convective_inhibition',
+  'lifted_index',
+  'cape',
+];
+
+const CURRENT_PARAMS = [
+  'temperature_2m',
+  'relative_humidity_2m',
+  'apparent_temperature',
+  'is_day',
+  'wind_speed_10m',
+  'wind_direction_10m',
+  'wind_gusts_10m',
+  'snowfall',
+  'showers',
+  'rain',
+  'precipitation',
+  'weather_code',
+  'cloud_cover',
+  'pressure_msl',
+  'surface_pressure',
+];
+
+const MINUTELY_15_PARAMS = [
+  'temperature_2m',
+  'relative_humidity_2m',
+  'dew_point_2m',
+  'apparent_temperature',
+  'precipitation',
+  'wind_gusts_10m',
+  'visibility',
+  'cape',
+  'lightning_potential',
+  'is_day',
+  'shortwave_radiation',
+  'direct_radiation',
+  'diffuse_radiation',
+  'direct_normal_irradiance',
+  'global_tilted_irradiance',
+  'terrestrial_radiation',
+  'terrestrial_radiation_instant',
+  'global_tilted_irradiance_instant',
+  'diffuse_radiation_instant',
+  'direct_normal_irradiance_instant',
+  'direct_radiation_instant',
+  'shortwave_radiation_instant',
+  'sunshine_duration',
+  'freezing_level_height',
+  'snowfall_height',
+  'snowfall',
+  'rain',
+  'wind_direction_80m',
+  'wind_direction_10m',
+  'wind_speed_80m',
+  'wind_speed_10m',
+  'weather_code',
+];
+
+function at<T>(arr: Array<T | null> | undefined, index: number): T | null {
+  if (!arr || index < 0 || index >= arr.length) return null;
+  const val = arr[index];
+  return val === undefined ? null : val;
+}
+
+function mapHourly(dto: HourlyDto | null | undefined, offset: number): HourlyEntry[] {
+  const times = dto?.time ?? [];
+  return times.map((iso, i) => ({
+    time: iso,
+    epochSeconds: parseEpochSeconds(iso, offset),
+    temperature: at(dto?.temperature_2m, i) ?? 0,
+    relativeHumidity: at(dto?.relative_humidity_2m, i) ?? 0,
+    dewPoint: at(dto?.dew_point_2m, i) ?? 0,
+    apparentTemperature: at(dto?.apparent_temperature, i) ?? 0,
+    precipitationProbability: at(dto?.precipitation_probability, i),
+    precipitation: at(dto?.precipitation, i) ?? 0,
+    rain: at(dto?.rain, i) ?? 0,
+    showers: at(dto?.showers, i) ?? 0,
+    snowfall: at(dto?.snowfall, i) ?? 0,
+    snowDepth: at(dto?.snow_depth, i) ?? 0,
+    weatherCode: at(dto?.weather_code, i) ?? 0,
+    isDay: (at(dto?.is_day, i) ?? 1) === 1,
+    cloudCover: at(dto?.cloud_cover, i) ?? 0,
+    cloudCoverLow: at(dto?.cloud_cover_low, i) ?? 0,
+    cloudCoverMid: at(dto?.cloud_cover_mid, i) ?? 0,
+    cloudCoverHigh: at(dto?.cloud_cover_high, i) ?? 0,
+    visibility: at(dto?.visibility, i),
+    pressureMsl: at(dto?.pressure_msl, i) ?? 1013,
+    surfacePressure: at(dto?.surface_pressure, i) ?? 1013,
+    windSpeed10m: at(dto?.wind_speed_10m, i) ?? 0,
+    windSpeed80m: at(dto?.wind_speed_80m, i),
+    windSpeed120m: at(dto?.wind_speed_120m, i),
+    windSpeed180m: at(dto?.wind_speed_180m, i),
+    windDirection10m: at(dto?.wind_direction_10m, i) ?? 0,
+    windDirection80m: at(dto?.wind_direction_80m, i),
+    windDirection120m: at(dto?.wind_direction_120m, i),
+    windDirection180m: at(dto?.wind_direction_180m, i),
+    windGusts10m: at(dto?.wind_gusts_10m, i) ?? 0,
+    temperature80m: at(dto?.temperature_80m, i),
+    temperature120m: at(dto?.temperature_120m, i),
+    temperature180m: at(dto?.temperature_180m, i),
+    uvIndex: at(dto?.uv_index, i) ?? 0,
+    uvIndexClearSky: at(dto?.uv_index_clear_sky, i),
+    sunshineDuration: at(dto?.sunshine_duration, i),
+    vapourPressureDeficit: at(dto?.vapour_pressure_deficit, i),
+    et0FaoEvapotranspiration: at(dto?.et0_fao_evapotranspiration, i),
+    evapotranspiration: at(dto?.evapotranspiration, i),
+    wetBulbTemperature: at(dto?.wet_bulb_temperature_2m, i),
+    totalColumnWaterVapour: at(dto?.total_column_integrated_water_vapour, i),
+    boundaryLayerHeight: at(dto?.boundary_layer_height, i),
+    freezingLevelHeight: at(dto?.freezing_level_height, i),
+    convectiveInhibition: at(dto?.convective_inhibition, i),
+    liftedIndex: at(dto?.lifted_index, i),
+    cape: at(dto?.cape, i),
+    soilTemperature0cm: at(dto?.soil_temperature_0cm, i),
+    soilTemperature6cm: at(dto?.soil_temperature_6cm, i),
+    soilTemperature18cm: at(dto?.soil_temperature_18cm, i),
+    soilTemperature54cm: at(dto?.soil_temperature_54cm, i),
+    soilMoisture0to1cm: at(dto?.soil_moisture_0_to_1cm, i),
+    soilMoisture1to3cm: at(dto?.soil_moisture_1_to_3cm, i),
+    soilMoisture3to9cm: at(dto?.soil_moisture_3_to_9cm, i),
+    soilMoisture9to27cm: at(dto?.soil_moisture_9_to_27cm, i),
+    soilMoisture27to81cm: at(dto?.soil_moisture_27_to_81cm, i),
+  }));
+}
+
+function mapDaily(dto: DailyDto | null | undefined): DailyEntry[] {
+  const times = dto?.time ?? [];
+  return times.map((date, i) => ({
+    date,
+    weatherCode: at(dto?.weather_code, i) ?? 0,
+    temperatureMax: at(dto?.temperature_2m_max, i) ?? 0,
+    temperatureMin: at(dto?.temperature_2m_min, i) ?? 0,
+    apparentTemperatureMax: at(dto?.apparent_temperature_max, i) ?? 0,
+    apparentTemperatureMin: at(dto?.apparent_temperature_min, i) ?? 0,
+    uvIndexMax: at(dto?.uv_index_max, i) ?? 0,
+    uvIndexClearSkyMax: at(dto?.uv_index_clear_sky_max, i),
+    windSpeedMax: at(dto?.wind_speed_10m_max, i) ?? 0,
+    windGustsMax: at(dto?.wind_gusts_10m_max, i) ?? 0,
+    windDirectionDominant: at(dto?.wind_direction_10m_dominant, i) ?? 0,
+    shortwaveRadiationSum: at(dto?.shortwave_radiation_sum, i),
+    et0FaoEvapotranspiration: at(dto?.et0_fao_evapotranspiration, i),
+    moonPhase: at(dto?.moon_phase, i),
+    sunshineDuration: at(dto?.sunshine_duration, i),
+    daylightDuration: at(dto?.daylight_duration, i) ?? 0,
+    sunrise: at(dto?.sunrise, i) ?? '',
+    sunset: at(dto?.sunset, i) ?? '',
+    precipitationProbabilityMax: at(dto?.precipitation_probability_max, i),
+    precipitationHours: at(dto?.precipitation_hours, i) ?? 0,
+    precipitationSum: at(dto?.precipitation_sum, i) ?? 0,
+    snowfallSum: at(dto?.snowfall_sum, i) ?? 0,
+    showersSum: at(dto?.showers_sum, i) ?? 0,
+    rainSum: at(dto?.rain_sum, i) ?? 0,
+  }));
+}
+
+function mapMinutely(dto: Minutely15Dto | null | undefined, offset: number): MinutelyEntry[] {
+  const times = dto?.time ?? [];
+  return times.map((iso, i) => ({
+    time: iso,
+    epochSeconds: parseEpochSeconds(iso, offset),
+    temperature: at(dto?.temperature_2m, i),
+    precipitation: at(dto?.precipitation, i) ?? 0,
+    weatherCode: at(dto?.weather_code, i),
+    isDay: (at(dto?.is_day, i) ?? 1) === 1,
+  }));
+}
+
+export async function fetchWeather(
+  latitude: number,
+  longitude: number,
+  signal?: AbortSignal
+): Promise<WeatherBundle> {
+  const params = new URLSearchParams({
+    latitude: String(latitude),
+    longitude: String(longitude),
+    daily: DAILY_PARAMS.join(','),
+    hourly: HOURLY_PARAMS.join(','),
+    current: CURRENT_PARAMS.join(','),
+    minutely_15: MINUTELY_15_PARAMS.join(','),
+    forecast_days: String(API_CONFIG.FORECAST_DAYS),
+    forecast_minutely_15: String(API_CONFIG.MINUTELY_15_STEPS),
+    timezone: 'auto',
+  });
+
+  const dto = await fetchJsonWithTimeout<ForecastResponseDto>(
+    `${API_CONFIG.FORECAST_BASE_URL}?${params.toString()}`,
+    signal
+  );
+
+  const offset = dto.utc_offset_seconds ?? 0;
+  const c = dto.current;
+  const current: CurrentConditions = {
+    time: c?.time ?? '',
+    temperature: c?.temperature_2m ?? 0,
+    apparentTemperature: c?.apparent_temperature ?? c?.temperature_2m ?? 0,
+    isDay: (c?.is_day ?? 1) === 1,
+    relativeHumidity: c?.relative_humidity_2m ?? 0,
+    windSpeed: c?.wind_speed_10m ?? 0,
+    windDirection: c?.wind_direction_10m ?? 0,
+    windGusts: c?.wind_gusts_10m ?? 0,
+    precipitation: c?.precipitation ?? 0,
+    rain: c?.rain ?? 0,
+    showers: c?.showers ?? 0,
+    snowfall: c?.snowfall ?? 0,
+    weatherCode: c?.weather_code ?? 0,
+    cloudCover: c?.cloud_cover ?? 0,
+    pressureMsl: c?.pressure_msl ?? 1013,
+    surfacePressure: c?.surface_pressure ?? 1013,
+  };
+
+  return {
+    latitude: dto.latitude ?? latitude,
+    longitude: dto.longitude ?? longitude,
+    elevationMeters: dto.elevation ?? 0,
+    timezone: dto.timezone ?? '',
+    utcOffsetSeconds: offset,
+    current,
+    hourly: mapHourly(dto.hourly, offset),
+    daily: mapDaily(dto.daily),
+    minutely15: mapMinutely(dto.minutely_15, offset),
+  };
+}
