@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Droplets, Info, Shield, SlidersHorizontal, Thermometer, Wind } from 'lucide-react';
 import { GlassCard } from '../components/GlassCard';
 import { APP_VERSION_NAME } from '../config/constants';
 import { STRINGS } from '../config/strings';
@@ -14,167 +14,163 @@ export function SettingsScreen({ onBack, onPrivacyPolicyClick }: SettingsScreenP
   const { uiState, setTemperatureUnit, setWindUnit, setPrecipitationUnit } = useWeather();
 
   return (
-    <div className="min-h-dvh w-full bg-[#0A3B93]">
-      <div className="mx-auto flex w-full max-w-3xl flex-col px-4 pt-3 pb-12 sm:px-6">
-        <header className="flex w-full items-center gap-1">
-          <button
-            type="button"
-            onClick={onBack}
-            aria-label={STRINGS.cd_back}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white transition-colors duration-150 hover:bg-white/[0.14]"
-          >
-            <ArrowRight className="h-5 w-5" strokeWidth={2} />
-          </button>
-          <h1 className="text-[22px] font-semibold leading-[29px] text-white">
-            {STRINGS.nav_settings}
-          </h1>
-        </header>
+    <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 pt-3 sm:px-6 sm:pt-8">
+      <header className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={onBack}
+          aria-label={STRINGS.cd_back}
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/[0.14] bg-white/[0.06] text-white transition-colors hover:bg-white/[0.14] md:hidden"
+        >
+          <ArrowRight className="h-5 w-5" strokeWidth={2} />
+        </button>
+        <h1 className="text-[26px] leading-tight font-bold text-white sm:text-[34px]">
+          {STRINGS.nav_settings}
+        </h1>
+      </header>
 
-        <div className="mt-4 flex flex-col gap-4">
-          <GlassCard>
-            <h2 className="text-[16px] font-semibold text-white/78">
-              {STRINGS.settings_temp_unit}
-            </h2>
-            <div role="radiogroup" aria-label={STRINGS.settings_temp_unit} className="mt-2 flex flex-col">
-              <OptionRow
-                label={STRINGS.unit_celsius}
-                selected={uiState.temperatureUnit === TemperatureUnit.CELSIUS}
-                onClick={() => setTemperatureUnit(TemperatureUnit.CELSIUS)}
-              />
-              <OptionRow
-                label={STRINGS.unit_fahrenheit}
-                selected={uiState.temperatureUnit === TemperatureUnit.FAHRENHEIT}
-                onClick={() => setTemperatureUnit(TemperatureUnit.FAHRENHEIT)}
+      <div className="mt-6 flex flex-col gap-5">
+        <GlassCard strong as="section" ariaLabel={STRINGS.settings_units}>
+          <div className="flex items-center gap-2 text-[14px] font-semibold text-white">
+            <SlidersHorizontal className="h-4 w-4 text-[#F6C453]" strokeWidth={2} aria-hidden="true" />
+            <h2>{STRINGS.settings_units}</h2>
+          </div>
+
+          <div className="mt-4 divide-y divide-white/[0.10]">
+            {/* Temperature unit */}
+            <div className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-2.5 text-[14px] font-medium text-white/85">
+                <Thermometer className="h-4 w-4 text-[#FB923C]" strokeWidth={2} aria-hidden="true" />
+                <span>{STRINGS.settings_temp_unit}</span>
+              </div>
+              <SegmentedGroup
+                ariaLabel={STRINGS.settings_temp_unit}
+                value={uiState.temperatureUnit}
+                onChange={setTemperatureUnit}
+                options={[
+                  { value: TemperatureUnit.CELSIUS, label: 'مئوية °C' },
+                  { value: TemperatureUnit.FAHRENHEIT, label: 'فهرنهايت °F' },
+                ]}
               />
             </div>
-          </GlassCard>
 
-          <GlassCard>
-            <h2 className="text-[16px] font-semibold text-white/78">
-              {STRINGS.settings_wind_unit}
-            </h2>
-            <div role="radiogroup" aria-label={STRINGS.settings_wind_unit} className="mt-2 flex flex-col">
-              <OptionRow
-                label={STRINGS.unit_kmh}
-                selected={uiState.windUnit === WindUnit.KMH}
-                onClick={() => setWindUnit(WindUnit.KMH)}
-              />
-              <OptionRow
-                label={STRINGS.unit_ms}
-                selected={uiState.windUnit === WindUnit.MS}
-                onClick={() => setWindUnit(WindUnit.MS)}
-              />
-              <OptionRow
-                label={STRINGS.unit_mph}
-                selected={uiState.windUnit === WindUnit.MPH}
-                onClick={() => setWindUnit(WindUnit.MPH)}
-              />
-              <OptionRow
-                label={STRINGS.unit_knots}
-                selected={uiState.windUnit === WindUnit.KNOTS}
-                onClick={() => setWindUnit(WindUnit.KNOTS)}
+            {/* Wind unit */}
+            <div className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-2.5 text-[14px] font-medium text-white/85">
+                <Wind className="h-4 w-4 text-[#7CE8B8]" strokeWidth={2} aria-hidden="true" />
+                <span>{STRINGS.settings_wind_unit}</span>
+              </div>
+              <SegmentedGroup
+                ariaLabel={STRINGS.settings_wind_unit}
+                value={uiState.windUnit}
+                onChange={setWindUnit}
+                options={[
+                  { value: WindUnit.KMH, label: STRINGS.unit_kmh },
+                  { value: WindUnit.MS, label: STRINGS.unit_ms },
+                  { value: WindUnit.MPH, label: STRINGS.unit_mph },
+                  { value: WindUnit.KNOTS, label: STRINGS.unit_knots },
+                ]}
               />
             </div>
-          </GlassCard>
 
-          <GlassCard>
-            <h2 className="text-[16px] font-semibold text-white/78">
-              {STRINGS.settings_precip_unit}
-            </h2>
-            <div
-              role="radiogroup"
-              aria-label={STRINGS.settings_precip_unit}
-              className="mt-2 flex flex-col"
+            {/* Precipitation unit */}
+            <div className="flex flex-col gap-3 pt-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-2.5 text-[14px] font-medium text-white/85">
+                <Droplets className="h-4 w-4 text-[#5CC8FF]" strokeWidth={2} aria-hidden="true" />
+                <span>{STRINGS.settings_precip_unit}</span>
+              </div>
+              <SegmentedGroup
+                ariaLabel={STRINGS.settings_precip_unit}
+                value={uiState.precipitationUnit}
+                onChange={setPrecipitationUnit}
+                options={[
+                  { value: PrecipitationUnit.MM, label: STRINGS.unit_mm },
+                  { value: PrecipitationUnit.INCH, label: STRINGS.unit_inch },
+                ]}
+              />
+            </div>
+          </div>
+        </GlassCard>
+
+        <GlassCard as="section" ariaLabel={STRINGS.settings_about}>
+          <div className="flex items-center gap-2 text-[14px] font-semibold text-white">
+            <Info className="h-4 w-4 text-white/75" strokeWidth={2} aria-hidden="true" />
+            <h2>{STRINGS.settings_about}</h2>
+          </div>
+
+          <div className="mt-3 divide-y divide-white/[0.10] text-[14px]">
+            <div className="flex items-center justify-between gap-4 py-3.5">
+              <span className="text-white/72">{STRINGS.settings_version}</span>
+              <span dir="ltr" className="font-semibold text-white tabular-nums">
+                {APP_VERSION_NAME}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between gap-4 py-3.5">
+              <span className="text-white/72">{STRINGS.settings_data_source}</span>
+              <span dir="ltr" className="font-semibold text-white">
+                {STRINGS.settings_data_source_value}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={onPrivacyPolicyClick}
+              className="flex min-h-[50px] w-full items-center justify-between gap-4 pt-3.5 text-start transition-colors hover:text-[#FFD26E]"
             >
-              <OptionRow
-                label={STRINGS.unit_mm}
-                selected={uiState.precipitationUnit === PrecipitationUnit.MM}
-                onClick={() => setPrecipitationUnit(PrecipitationUnit.MM)}
-              />
-              <OptionRow
-                label={STRINGS.unit_inch}
-                selected={uiState.precipitationUnit === PrecipitationUnit.INCH}
-                onClick={() => setPrecipitationUnit(PrecipitationUnit.INCH)}
-              />
-            </div>
-          </GlassCard>
-
-          <GlassCard>
-            <h2 className="text-[16px] font-semibold text-white/78">{STRINGS.settings_about}</h2>
-            <div className="mt-3 flex flex-col gap-2">
-              <InfoRow label={STRINGS.settings_version} value={APP_VERSION_NAME} />
-              <InfoRow
-                label={STRINGS.settings_data_source}
-                value={STRINGS.settings_data_source_value}
-                ltrValue
-              />
-              <button
-                type="button"
-                onClick={onPrivacyPolicyClick}
-                className="mt-1 flex w-full items-center justify-between rounded-xl px-1 py-2 text-start transition-colors hover:bg-white/[0.10]"
-              >
-                <span className="text-[14px] font-medium text-[#FFC857]">
-                  {STRINGS.settings_privacy_policy}
-                </span>
-                <ArrowLeft className="h-[18px] w-[18px] text-white/55" aria-hidden="true" />
-              </button>
-            </div>
-          </GlassCard>
-
-          <footer className="mt-4 w-full text-center text-[11px] font-medium text-white/60">
-            {STRINGS.copyright}
-          </footer>
-        </div>
+              <span className="flex items-center gap-2 font-medium text-white">
+                <Shield className="h-4 w-4 text-[#F6C453]" strokeWidth={2} aria-hidden="true" />
+                <span>{STRINGS.settings_privacy_policy}</span>
+              </span>
+              <ArrowLeft className="h-4 w-4 shrink-0 text-white/65" strokeWidth={2} aria-hidden="true" />
+            </button>
+          </div>
+        </GlassCard>
       </div>
+
+      <footer className="mt-10 w-full text-center text-[12px] font-medium text-white/55">
+        {STRINGS.copyright}
+      </footer>
     </div>
   );
 }
 
-function OptionRow({
-  label,
-  selected,
-  onClick,
-}: {
-  label: string;
-  selected: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={selected}
-      onClick={onClick}
-      className="flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-start transition-colors hover:bg-white/[0.10]"
-    >
-      <span
-        aria-hidden="true"
-        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
-          selected ? 'border-[#FFC857]' : 'border-white/55'
-        }`}
-      >
-        {selected && <span className="h-2.5 w-2.5 rounded-full bg-[#FFC857]" />}
-      </span>
-      <span className="text-[16px] text-white">{label}</span>
-    </button>
-  );
-}
-
-function InfoRow({
-  label,
+function SegmentedGroup<T extends string>({
+  ariaLabel,
   value,
-  ltrValue = false,
+  options,
+  onChange,
 }: {
-  label: string;
-  value: string;
-  ltrValue?: boolean;
+  ariaLabel: string;
+  value: T;
+  options: Array<{ value: T; label: string }>;
+  onChange: (next: T) => void;
 }) {
   return (
-    <div className="flex w-full items-center justify-between gap-3 text-[14px]">
-      <span className="text-white/78">{label}</span>
-      <span dir={ltrValue ? 'ltr' : undefined} className="text-white tabular-nums">
-        {value}
-      </span>
+    <div
+      role="radiogroup"
+      aria-label={ariaLabel}
+      className="flex flex-wrap items-center rounded-xl border border-white/[0.12] bg-black/28 p-1 sm:flex-nowrap"
+    >
+      {options.map((opt) => {
+        const selected = opt.value === value;
+        return (
+          <button
+            key={opt.value}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            onClick={() => onChange(opt.value)}
+            className={`min-h-[38px] flex-1 rounded-lg px-3.5 text-[13px] font-semibold whitespace-nowrap transition-colors sm:flex-initial ${
+              selected
+                ? 'bg-[#F6C453] text-[#111622]'
+                : 'text-white/72 hover:text-white'
+            }`}
+          >
+            {opt.label}
+          </button>
+        );
+      })}
     </div>
   );
 }

@@ -2,24 +2,25 @@ import type { ReactNode } from 'react';
 
 interface GlassCardProps {
   children: ReactNode;
-  strong?: boolean;
   className?: string;
+  strong?: boolean;
+  noPadding?: boolean;
   onClick?: () => void;
   ariaLabel?: string;
+  as?: 'div' | 'section';
 }
 
 export function GlassCard({
   children,
-  strong = false,
   className = '',
+  strong = false,
+  noPadding = false,
   onClick,
   ariaLabel,
+  as = 'div',
 }: GlassCardProps) {
-  const surfaceClass = strong
-    ? 'bg-white/[0.20] border-white/[0.34]'
-    : 'bg-white/[0.13] border-white/[0.20]';
-
-  const baseClass = `w-full rounded-[28px] border p-4 backdrop-blur-md ${surfaceClass} ${className}`;
+  const surface = strong ? 'glass-panel-strong' : 'glass-panel';
+  const padding = noPadding ? '' : 'p-5 sm:p-6';
 
   if (onClick) {
     return (
@@ -27,12 +28,17 @@ export function GlassCard({
         type="button"
         onClick={onClick}
         aria-label={ariaLabel}
-        className={`${baseClass} text-start transition-colors duration-150 hover:bg-white/[0.20] active:bg-white/[0.24]`}
+        className={`${surface} glass-panel-interactive block w-full text-start ${padding} ${className}`}
       >
         {children}
       </button>
     );
   }
 
-  return <div className={baseClass}>{children}</div>;
+  const Tag = as;
+  return (
+    <Tag aria-label={ariaLabel} className={`${surface} w-full ${padding} ${className}`}>
+      {children}
+    </Tag>
+  );
 }

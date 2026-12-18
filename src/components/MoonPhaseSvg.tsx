@@ -8,15 +8,15 @@ interface MoonPhaseSvgProps {
 
 /**
  * Renders a physically-shaped moon disc for any phase fraction (0/1 = new,
- * 0.25 = first quarter, 0.5 = full, 0.75 = last quarter) using an SVG mask
- * to punch a genuine transparent crescent bite, mirroring MoonRenderer.kt.
+ * 0.25 = first quarter, 0.5 = full, 0.75 = last quarter) with a subtle dark
+ * limb ring so new-moon phases remain clearly legible.
  */
-export function MoonPhaseSvg({ phaseFraction, size = 34, className = '' }: MoonPhaseSvgProps) {
+export function MoonPhaseSvg({ phaseFraction, size = 36, className = '' }: MoonPhaseSvgProps) {
   const uid = useId();
   const gradId = `moon-grad-${uid}`;
   const maskId = `moon-mask-${uid}`;
 
-  const r = 44;
+  const r = 42;
   const cx = 50;
   const cy = 50;
   const shift = Math.max(-1, Math.min(1, (phaseFraction - 0.5) * 2));
@@ -31,9 +31,9 @@ export function MoonPhaseSvg({ phaseFraction, size = 34, className = '' }: MoonP
       className={`shrink-0 ${className}`}
     >
       <defs>
-        <radialGradient id={gradId} cx="32%" cy="32%" r="72%">
-          <stop offset="0%" stopColor="#F6F1DE" />
-          <stop offset="100%" stopColor="#D8D0B0" />
+        <radialGradient id={gradId} cx="32%" cy="30%" r="74%">
+          <stop offset="0%" stopColor="#FAF6E6" />
+          <stop offset="100%" stopColor="#D7CEAE" />
         </radialGradient>
         {!isFull && (
           <mask id={maskId}>
@@ -42,11 +42,19 @@ export function MoonPhaseSvg({ phaseFraction, size = 34, className = '' }: MoonP
           </mask>
         )}
       </defs>
+      <circle
+        cx={cx}
+        cy={cy}
+        r={r}
+        fill="rgba(255,255,255,0.06)"
+        stroke="rgba(255,255,255,0.18)"
+        strokeWidth="2"
+      />
       <g mask={isFull ? undefined : `url(#${maskId})`}>
         <circle cx={cx} cy={cy} r={r} fill={`url(#${gradId})`} />
-        <circle cx={cx - r * 0.25} cy={cy - r * 0.15} r={r * 0.14} fill="#536080" fillOpacity="0.14" />
-        <circle cx={cx + r * 0.2} cy={cy + r * 0.28} r={r * 0.09} fill="#536080" fillOpacity="0.14" />
-        <circle cx={cx + r * 0.05} cy={cy - r * 0.35} r={r * 0.06} fill="#536080" fillOpacity="0.14" />
+        <circle cx={cx - r * 0.25} cy={cy - r * 0.14} r={r * 0.14} fill="#536080" fillOpacity="0.16" />
+        <circle cx={cx + r * 0.2} cy={cy + r * 0.26} r={r * 0.09} fill="#536080" fillOpacity="0.15" />
+        <circle cx={cx + r * 0.06} cy={cy - r * 0.34} r={r * 0.06} fill="#536080" fillOpacity="0.14" />
       </g>
     </svg>
   );

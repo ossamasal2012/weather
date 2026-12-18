@@ -75,125 +75,106 @@ function InlineFormatted({ text }: { text: string }) {
 
 export function PrivacyPolicyScreen({ onBack }: PrivacyPolicyScreenProps) {
   const { uiState, setPrivacyPolicyLanguage } = useWeather();
-  const language = uiState.privacyPolicyLanguage;
-  const isEnglish = language === PrivacyPolicyLanguage.ENGLISH;
-
+  const isEnglish = uiState.privacyPolicyLanguage === PrivacyPolicyLanguage.ENGLISH;
   const rawText = isEnglish ? PRIVACY_POLICY_CONTENT.ENGLISH : PRIVACY_POLICY_CONTENT.ARABIC;
   const blocks = useMemo(() => parsePolicyMarkdown(rawText), [rawText]);
 
   return (
-    <div className="min-h-dvh w-full bg-[#0A3B93]">
-      <div className="mx-auto flex w-full max-w-3xl flex-col px-4 pt-3 pb-12 sm:px-6">
-        <header className="flex w-full items-center gap-1">
+    <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 pt-4 sm:px-6 sm:pt-8">
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={onBack}
             aria-label={STRINGS.cd_back}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white transition-colors duration-150 hover:bg-white/[0.14]"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/[0.16] bg-white/[0.08] text-white transition-colors hover:bg-white/[0.16]"
           >
             <ArrowRight className="h-5 w-5" strokeWidth={2} />
           </button>
-          <h1 className="text-[22px] font-semibold leading-[29px] text-white">
+          <h1 className="text-[24px] leading-tight font-bold text-white sm:text-[30px]">
             {STRINGS.settings_privacy_policy}
           </h1>
-        </header>
+        </div>
 
         <div
           role="tablist"
           aria-label={STRINGS.settings_privacy_policy}
-          className="mt-4 flex h-11 w-full rounded-full bg-white/[0.13] p-1"
+          className="flex items-center rounded-xl border border-white/[0.14] bg-black/30 p-1"
         >
-          <LanguageToggleOption
-            label={STRINGS.lang_toggle_arabic}
-            selected={!isEnglish}
+          <button
+            type="button"
+            role="tab"
+            aria-selected={!isEnglish}
             onClick={() => setPrivacyPolicyLanguage(PrivacyPolicyLanguage.ARABIC)}
-          />
-          <LanguageToggleOption
-            label={STRINGS.lang_toggle_english}
-            selected={isEnglish}
+            className={`min-h-[38px] rounded-lg px-4 text-[13px] font-semibold transition-colors ${
+              !isEnglish ? 'bg-[#F6C453] text-[#111622]' : 'text-white/75 hover:text-white'
+            }`}
+          >
+            {STRINGS.lang_toggle_arabic}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={isEnglish}
             onClick={() => setPrivacyPolicyLanguage(PrivacyPolicyLanguage.ENGLISH)}
-          />
+            className={`min-h-[38px] rounded-lg px-4 text-[13px] font-semibold transition-colors ${
+              isEnglish ? 'bg-[#F6C453] text-[#111622]' : 'text-white/75 hover:text-white'
+            }`}
+          >
+            {STRINGS.lang_toggle_english}
+          </button>
         </div>
+      </header>
 
-        <div className="mt-4">
-          <GlassCard>
-            <article dir={isEnglish ? 'ltr' : 'rtl'} className="flex flex-col text-start">
-              {blocks.map((block, index) => {
-                switch (block.type) {
-                  case 'major':
-                    return (
-                      <h2
-                        key={index}
-                        className="mt-2 mb-1 text-[16px] font-semibold leading-[24px] text-[#FFC857]"
-                      >
-                        <InlineFormatted text={block.text} />
-                      </h2>
-                    );
-                  case 'minor':
-                    return (
-                      <h3
-                        key={index}
-                        className="mt-1.5 mb-1 text-[14px] font-semibold leading-[22px] text-white"
-                      >
-                        <InlineFormatted text={block.text} />
-                      </h3>
-                    );
-                  case 'paragraph':
-                    return (
-                      <p key={index} className="mb-1.5 text-[14px] leading-[23px] text-white/80">
-                        <InlineFormatted text={block.text} />
-                      </p>
-                    );
-                  case 'bullets':
-                    return (
-                      <ul key={index} className="mb-2 flex flex-col gap-1">
-                        {block.items.map((item, itemIdx) => (
-                          <li key={itemIdx} className="flex items-start text-[14px] leading-[22px]">
-                            <span
-                              aria-hidden="true"
-                              className="w-5 shrink-0 font-bold text-[#FFC857]"
-                            >
-                              •
-                            </span>
-                            <span className="flex-1 text-white/80">
-                              <InlineFormatted text={item} />
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    );
-                  case 'divider':
-                    return <hr key={index} className="my-3 border-t border-white/[0.20]" />;
-                }
-              })}
-            </article>
-          </GlassCard>
-        </div>
-      </div>
+      <GlassCard strong className="mt-6 p-6 sm:p-8">
+        <article dir={isEnglish ? 'ltr' : 'rtl'} className="flex flex-col text-start">
+          {blocks.map((block, index) => {
+            switch (block.type) {
+              case 'major':
+                return (
+                  <h2
+                    key={index}
+                    className="mt-4 mb-1.5 text-[17px] leading-[1.5] font-bold text-[#F6C453] first:mt-0"
+                  >
+                    <InlineFormatted text={block.text} />
+                  </h2>
+                );
+              case 'minor':
+                return (
+                  <h3
+                    key={index}
+                    className="mt-3 mb-1 text-[15px] leading-[1.55] font-semibold text-white"
+                  >
+                    <InlineFormatted text={block.text} />
+                  </h3>
+                );
+              case 'paragraph':
+                return (
+                  <p key={index} className="mb-2.5 text-[14.5px] leading-[1.8] text-white/82">
+                    <InlineFormatted text={block.text} />
+                  </p>
+                );
+              case 'bullets':
+                return (
+                  <ul key={index} className="mb-3 flex flex-col gap-1.5">
+                    {block.items.map((item, itemIdx) => (
+                      <li key={itemIdx} className="flex items-start text-[14.5px] leading-[1.75]">
+                        <span aria-hidden="true" className="w-5 shrink-0 font-bold text-[#F6C453]">
+                          •
+                        </span>
+                        <span className="flex-1 text-white/82">
+                          <InlineFormatted text={item} />
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                );
+              case 'divider':
+                return <hr key={index} className="my-4 border-t border-white/[0.14]" />;
+            }
+          })}
+        </article>
+      </GlassCard>
     </div>
-  );
-}
-
-function LanguageToggleOption({
-  label,
-  selected,
-  onClick,
-}: {
-  label: string;
-  selected: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={selected}
-      onClick={onClick}
-      className={`flex flex-1 items-center justify-center rounded-full text-[14px] font-semibold transition-colors duration-150 ${
-        selected ? 'bg-[#FFC857] text-[#1B1035]' : 'bg-transparent text-white/78 hover:text-white'
-      }`}
-    >
-      {label}
-    </button>
   );
 }

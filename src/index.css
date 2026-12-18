@@ -10,21 +10,31 @@
 
 @theme {
   --font-sans: "Cairo", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --color-brand-deep-blue: #0A3B93;
-  --color-accent-gold: #FFC857;
-  --color-accent-gold-strong: #FFB300;
-  --color-on-accent: #1B1035;
+  --color-canvas-night: #080D16;
+  --color-accent-gold: #F6C453;
+  --color-accent-gold-strong: #FFD26E;
+  --color-on-accent: #111622;
+  --color-weather-cyan: #5CC8FF;
+  --color-weather-amber: #F6C453;
+  --color-weather-coral: #FF7B61;
+  --color-weather-emerald: #4ADE80;
   --color-weather-error: #FF6B6B;
-  --color-weather-success: #4CAF50;
+  --color-weather-success: #4ADE80;
 }
 
 @layer base {
+  html {
+    color-scheme: dark;
+    scroll-behavior: smooth;
+    background-color: #080D16;
+  }
+
   html,
   body,
   #root {
     min-height: 100%;
     font-family: var(--font-sans);
-    background-color: #0A3B93;
+    background-color: #080D16;
     color: #FFFFFF;
   }
 
@@ -32,15 +42,83 @@
   a,
   [role="button"] {
     cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
   }
 
   button:focus-visible,
   a:focus-visible,
   input:focus-visible,
   [role="button"]:focus-visible {
-    outline: 2px solid #FFC857;
+    outline: 2px solid #F6C453;
     outline-offset: 2px;
   }
+
+  /* Hide native clear button inside search inputs so custom RTL clear button stays sole control */
+  input[type="search"]::-webkit-search-decoration,
+  input[type="search"]::-webkit-search-cancel-button,
+  input[type="search"]::-webkit-search-results-button,
+  input[type="search"]::-webkit-search-results-decoration {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+}
+
+/* Smoked atmospheric glass elevation system — single tier, refractive specular top edge */
+.glass-panel {
+  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background-color: rgba(9, 15, 26, 0.44);
+  -webkit-backdrop-filter: blur(28px) saturate(135%);
+  backdrop-filter: blur(28px) saturate(135%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 20px 48px -26px rgba(2, 6, 16, 0.72);
+}
+
+.glass-panel-strong {
+  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background-color: rgba(8, 13, 23, 0.64);
+  -webkit-backdrop-filter: blur(32px) saturate(140%);
+  backdrop-filter: blur(32px) saturate(140%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 24px 56px -26px rgba(2, 6, 16, 0.8);
+}
+
+.glass-panel-interactive {
+  transition:
+    background-color 180ms ease-out,
+    border-color 180ms ease-out,
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.glass-panel-interactive:hover {
+  border-color: rgba(255, 255, 255, 0.28);
+  background-color: rgba(12, 20, 34, 0.58);
+}
+
+.glass-panel-interactive:active {
+  transform: scale(0.992);
+}
+
+.glass-bar {
+  background-color: rgba(7, 12, 22, 0.46);
+  -webkit-backdrop-filter: blur(24px) saturate(135%);
+  backdrop-filter: blur(24px) saturate(135%);
+}
+
+.glass-dock {
+  background-color: rgba(7, 12, 22, 0.82);
+  -webkit-backdrop-filter: blur(28px) saturate(145%);
+  backdrop-filter: blur(28px) saturate(145%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+/* Soft edge fades for horizontal scrollers */
+.scroll-fade-x {
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 28px, #000 calc(100% - 28px), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0%, #000 28px, #000 calc(100% - 28px), transparent 100%);
 }
 
 .no-scrollbar {
@@ -55,7 +133,7 @@
 @keyframes screen-enter {
   from {
     opacity: 0;
-    transform: translateY(24px);
+    transform: translateY(14px);
   }
   to {
     opacity: 1;
@@ -63,12 +141,62 @@
   }
 }
 
+@keyframes hero-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes shimmer-sweep {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 0.72;
+  }
+}
+
 .animate-screen-enter {
-  animation: screen-enter 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: screen-enter 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-hero-reveal {
+  animation: hero-reveal 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-skeleton {
+  animation: shimmer-sweep 1100ms ease-in-out infinite alternate;
+}
+
+.pb-safe-dock {
+  padding-bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px));
+}
+
+.dock-safe-area {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-screen-enter {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .animate-screen-enter,
+  .animate-hero-reveal,
+  .animate-skeleton {
     animation: none;
+  }
+
+  .glass-panel-interactive {
+    transition: none;
+  }
+
+  .glass-panel-interactive:active {
+    transform: none;
   }
 }

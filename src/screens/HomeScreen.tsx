@@ -1,193 +1,75 @@
-import {
-  ArrowLeft,
-  Droplet,
-  Droplets,
-  Eye,
-  Gauge,
-  RefreshCw,
-  Settings,
-  Thermometer,
-  Wind,
-} from 'lucide-react';
+import { ArrowLeft, Compass, LocateFixed, Search } from 'lucide-react';
+import { useMemo } from 'react';
 import { AirQualitySummaryCard } from '../components/AirQualitySummaryCard';
+import { AtmosphereInstruments } from '../components/AtmosphereInstruments';
 import { CurrentWeatherHero } from '../components/CurrentWeatherHero';
 import { DailyForecastList } from '../components/DailyForecastList';
-import { DetailStatCard } from '../components/DetailStatCard';
 import { GlassCard } from '../components/GlassCard';
 import { HourlyForecastRow } from '../components/HourlyForecastRow';
 import { NowcastPrecipChart } from '../components/NowcastPrecipChart';
 import { SunMoonCard } from '../components/SunMoonCard';
-import { MyLocationIconButton, SearchIconButton } from '../components/TopLocationBar';
-import { WeatherBackground } from '../components/background/WeatherBackground';
 import { STRINGS, type StringKey } from '../config/strings';
 import { useWeather } from '../context/WeatherContext';
+import { preferences } from '../services/preferences';
 import { getCurrentAirQuality } from '../types/airQuality';
-import { getLocationDisplayName } from '../types/location';
-import { TimeOfDay, WeatherCondition, closestHourlyTo } from '../types/weather';
-import { parseEpochSeconds, signedTemp } from '../utils/formatters';
-import {
-  convertTemperature,
-  convertWindSpeed,
-  temperatureSuffix,
-  windUnitLabel,
-} from '../utils/unitConverters';
-import {
-  conditionForWeatherCode,
-  getTimeOfDay,
-  getTimeOfDayFromIsDay,
-} from '../utils/weatherCode';
+import { getLocationDisplayName, type GeoLocation } from '../types/location';
+import { closestHourlyTo } from '../types/weather';
+import { parseEpochSeconds } from '../utils/formatters';
+import { convertTemperature, temperatureSuffix } from '../utils/unitConverters';
+import { QUICK_CITIES, locationsMatch } from '../utils/weatherMetrics';
 
 interface HomeScreenProps {
   onSearchClick: () => void;
   onAirQualityClick: () => void;
   onAdvancedDetailsClick: () => void;
-  onSettingsClick: () => void;
 }
 
 export function HomeScreen({
   onSearchClick,
   onAirQualityClick,
   onAdvancedDetailsClick,
-  onSettingsClick,
 }: HomeScreenProps) {
-  const { uiState, refresh, useCurrentLocation } = useWeather();
-  const { weather, location, airQuality, isLoading, temperatureUnit, windUnit } = uiState;
+  const { uiState, refresh, selectLocation, useCurrentLocation } = useWeather();
+  const {
+    weather,
+    location,
+    airQuality,
+    isLoading,
+    temperatureUnit,
+    windUnit,
+    precipitationUnit,
+  } = uiState;
 
-  const today = weather?.daily[0] ?? null;
-  const nowEpoch = weather
-    ? parseEpochSeconds(weather.current.time, weather.utcOffsetSeconds)
-    : 0;
+  const recentCities = useMemo(() => {
+    return preferences.getRecentSearches().filter((city) => !locationsMatch(city, location));
+  }, [location]);
 
-  let condition: WeatherCondition | null = WeatherCondition.CLEAR;
-  let timeOfDay: TimeOfDay | null = TimeOfDay.DAY;
-
-  if (weather) {
-    condition = conditionForWeatherCode(weather.current.weatherCode);
-    if (today) {
-      const sunriseEpoch = parseEpochSeconds(today.sunrise, weather.utcOffsetSeconds);
-      const sunsetEpoch = parseEpochSeconds(today.sunset, weather.utcOffsetSeconds);
-      if (nowEpoch > 0 && sunriseEpoch > 0 && sunsetEpoch > 0) {
-        timeOfDay = getTimeOfDay(nowEpoch, sunriseEpoch, sunsetEpoch);
-      } else {
-        timeOfDay = getTimeOfDayFromIsDay(weather.current.isDay);
-      }
-    } else {
-      timeOfDay = getTimeOfDayFromIsDay(weather.current.isDay);
-    }
-  } else if (isLoading) {
-    condition = null;
-    timeOfDay = null;
+  if (!weather && isLoading) {
+    return <HomeSkeleton />;
   }
 
+  if (!weather) {
+    return (
+      <EmptyStateMessage
+        permanentlyDenied={uiState.locationPermissionPermanentlyUnavailable}
+        errorKey={uiState.errorKey}
+        onSearchClick={onSearchClick}
+        onRetryLocation={() => {
+          void useCurrentLocation();
+        }}
+        onSelectCity={selectLocation}
+      />
+    );
+  }
+
+  const today = weather.daily[0] ?? null;
+  const nowEpoch = parseEpochSeconds(weather.current.time, weather.utcOffsetSeconds);
   const unitSuffix = temperatureSuffix(temperatureUnit);
   const currentAirQuality = getCurrentAirQuality(airQuality);
   const locationDisplayName = location
     ? getLocationDisplayName(location) || STRINGS.current_location_label
     : STRINGS.current_location_label;
 
-  return (
-    <div className="relative min-h-dvh w-full">
-      <WeatherBackground condition={condition} timeOfDay={timeOfDay} />
-
-      <main className="relative z-10 mx-auto flex min-h-dvh w-full max-w-5xl flex-col px-4 pt-3 pb-12 sm:px-6">
-        <header className="flex w-full items-center gap-2">
-          <button
-            type="button"
-            onClick={refresh}
-            disabled={!location || isLoading}
-            aria-label={STRINGS.cd_refresh}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white/80 transition-colors duration-150 hover:bg-white/[0.14] hover:text-white active:bg-white/[0.22] disabled:opacity-45"
-          >
-            <RefreshCw
-              className={`h-[20px] w-[20px] ${isLoading ? 'animate-spin' : ''}`}
-              strokeWidth={2}
-            />
-          </button>
-
-          <div className="flex-1" />
-
-          <button
-            type="button"
-            onClick={onSettingsClick}
-            aria-label={STRINGS.cd_settings}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white/80 transition-colors duration-150 hover:bg-white/[0.14] hover:text-white active:bg-white/[0.22]"
-          >
-            <Settings className="h-[20px] w-[20px]" strokeWidth={2} />
-          </button>
-
-          <SearchIconButton onClick={onSearchClick} />
-          <MyLocationIconButton
-            onClick={() => {
-              void useCurrentLocation();
-            }}
-          />
-        </header>
-
-        {weather ? (
-          <WeatherContent
-            locationDisplayName={locationDisplayName}
-            nowEpoch={nowEpoch}
-            unitSuffix={unitSuffix}
-            usAqi={currentAirQuality?.usAqi ?? null}
-            onAirQualityClick={onAirQualityClick}
-            onAdvancedDetailsClick={onAdvancedDetailsClick}
-            temperatureUnit={temperatureUnit}
-            windUnit={windUnit}
-          />
-        ) : isLoading ? (
-          <div className="flex flex-1 items-center justify-center py-24">
-            <div className="flex flex-col items-center gap-4 text-center">
-              <div
-                role="status"
-                aria-label={STRINGS.locating}
-                className="h-10 w-10 animate-spin rounded-full border-[3px] border-white/25 border-t-[#FFC857]"
-              />
-              <p className="text-[14px] text-white/85 drop-shadow-[0_1px_6px_rgba(0,0,0,0.4)]">
-                {STRINGS.locating}
-              </p>
-            </div>
-          </div>
-        ) : (
-          <EmptyStateMessage
-            permanentlyDenied={uiState.locationPermissionPermanentlyUnavailable}
-            errorKey={uiState.errorKey}
-            onSearchClick={onSearchClick}
-            onRetryLocation={() => {
-              void useCurrentLocation();
-            }}
-          />
-        )}
-      </main>
-    </div>
-  );
-}
-
-interface WeatherContentProps {
-  locationDisplayName: string;
-  nowEpoch: number;
-  unitSuffix: string;
-  usAqi: number | null;
-  onAirQualityClick: () => void;
-  onAdvancedDetailsClick: () => void;
-  temperatureUnit: ReturnType<typeof useWeather>['uiState']['temperatureUnit'];
-  windUnit: ReturnType<typeof useWeather>['uiState']['windUnit'];
-}
-
-function WeatherContent({
-  locationDisplayName,
-  nowEpoch,
-  unitSuffix,
-  usAqi,
-  onAirQualityClick,
-  onAdvancedDetailsClick,
-  temperatureUnit,
-  windUnit,
-}: WeatherContentProps) {
-  const { uiState } = useWeather();
-  const weather = uiState.weather;
-  if (!weather) return null;
-
-  const today = weather.daily[0] ?? null;
   const temperature = convertTemperature(weather.current.temperature, temperatureUnit);
   const apparent = convertTemperature(weather.current.apparentTemperature, temperatureUnit);
   const todayMax = today ? convertTemperature(today.temperatureMax, temperatureUnit) : null;
@@ -195,57 +77,64 @@ function WeatherContent({
 
   const upcomingMinutely = weather.minutely15.filter((step) => step.epochSeconds >= nowEpoch - 900);
   const upcomingHours = weather.hourly
-    .filter((entry) => entry.epochSeconds > nowEpoch)
+    .filter((entry) => entry.epochSeconds >= nowEpoch - 1800)
     .slice(0, 24);
   const currentHourEntry = closestHourlyTo(weather.hourly, nowEpoch);
 
-  const windValue = Math.round(convertWindSpeed(weather.current.windSpeed, windUnit));
-  const windGustsValue = Math.round(convertWindSpeed(weather.current.windGusts, windUnit));
-  const windLabel = windUnitLabel(windUnit);
-  const visibilityKm = Math.round((currentHourEntry?.visibility ?? 10_000) / 1_000);
-  const uvIndex = Math.round(currentHourEntry?.uvIndex ?? 0);
-  const dewPoint = signedTemp(
-    convertTemperature(currentHourEntry?.dewPoint ?? 0, temperatureUnit),
-    unitSuffix
-  );
-
   return (
-    <div className="mt-6 flex flex-1 flex-col">
+    <div className="mx-auto flex w-full max-w-[1240px] flex-1 flex-col px-4 sm:px-6 lg:px-8">
       <CurrentWeatherHero
         locationDisplayName={locationDisplayName}
+        isCurrentLocation={Boolean(location?.isCurrentLocation)}
+        elevationMeters={weather.elevationMeters}
         temperature={temperature}
         apparentTemperature={apparent}
         weatherCode={weather.current.weatherCode}
+        isDay={weather.current.isDay}
         todayMax={todayMax}
         todayMin={todayMin}
         unitSuffix={unitSuffix}
         utcOffsetSeconds={weather.utcOffsetSeconds}
+        isRefreshing={isLoading}
+        onRefresh={refresh}
+        onUseCurrentLocation={() => {
+          void useCurrentLocation();
+        }}
+        recentCities={recentCities}
+        onSelectCity={selectLocation}
       />
 
-      <div className="mt-8 flex flex-col gap-4">
+      <div className="mt-6 flex flex-col gap-5 sm:mt-8">
         <NowcastPrecipChart
           steps={upcomingMinutely}
           utcOffsetSeconds={weather.utcOffsetSeconds}
+          precipUnit={precipitationUnit}
         />
 
         <HourlyForecastRow
           hours={upcomingHours}
           utcOffsetSeconds={weather.utcOffsetSeconds}
+          nowEpoch={nowEpoch}
           tempUnit={temperatureUnit}
+          windUnit={windUnit}
           unitSuffix={unitSuffix}
         />
 
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
-          <div className="lg:col-span-6">
+        {/* Balanced asymmetric forecast & atmospheric observatory grid */}
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
+          <div className="lg:col-span-5">
             <DailyForecastList
               days={weather.daily}
               utcOffsetSeconds={weather.utcOffsetSeconds}
+              currentTempC={weather.current.temperature}
               tempUnit={temperatureUnit}
+              windUnit={windUnit}
+              precipUnit={precipitationUnit}
               unitSuffix={unitSuffix}
             />
           </div>
 
-          <div className="flex flex-col gap-4 lg:col-span-6">
+          <div className="flex flex-col gap-5 lg:col-span-7">
             {today && (
               <SunMoonCard
                 sunriseIso={today.sunrise}
@@ -253,61 +142,85 @@ function WeatherContent({
                 nowEpochSeconds={nowEpoch}
                 sunriseEpochSeconds={parseEpochSeconds(today.sunrise, weather.utcOffsetSeconds)}
                 sunsetEpochSeconds={parseEpochSeconds(today.sunset, weather.utcOffsetSeconds)}
+                daylightDurationSeconds={today.daylightDuration}
                 moonPhaseFraction={today.moonPhase}
               />
             )}
 
-            <AirQualitySummaryCard usAqi={usAqi} onClick={onAirQualityClick} />
+            <AirQualitySummaryCard entry={currentAirQuality} onClick={onAirQualityClick} />
 
-            <div className="grid grid-cols-2 gap-3">
-              <DetailStatCard
-                icon={<Droplet className="h-[18px] w-[18px]" strokeWidth={2} />}
-                label={STRINGS.humidity}
-                value={`${weather.current.relativeHumidity}%`}
-              />
-              <DetailStatCard
-                icon={<Wind className="h-[18px] w-[18px]" strokeWidth={2} />}
-                label={STRINGS.wind}
-                value={`${windValue} ${windLabel}`}
-                secondaryLine={`${STRINGS.wind_gusts}: ${windGustsValue} ${windLabel}`}
-              />
-              <DetailStatCard
-                icon={<Thermometer className="h-[18px] w-[18px]" strokeWidth={2} />}
-                label={STRINGS.uv_index}
-                value={`${uvIndex}`}
-              />
-              <DetailStatCard
-                icon={<Gauge className="h-[18px] w-[18px]" strokeWidth={2} />}
-                label={STRINGS.pressure}
-                value={`${Math.round(weather.current.pressureMsl)} hPa`}
-              />
-              <DetailStatCard
-                icon={<Eye className="h-[18px] w-[18px]" strokeWidth={2} />}
-                label={STRINGS.visibility}
-                value={`${visibilityKm} كم`}
-              />
-              <DetailStatCard
-                icon={<Droplets className="h-[18px] w-[18px]" strokeWidth={2} />}
-                label={STRINGS.dew_point}
-                value={dewPoint}
-              />
-            </div>
+            <AtmosphereInstruments
+              windSpeedKmh={weather.current.windSpeed}
+              windGustsKmh={weather.current.windGusts}
+              windDirectionDeg={weather.current.windDirection}
+              windUnit={windUnit}
+              uvIndex={currentHourEntry?.uvIndex ?? 0}
+              uvIndexMax={today?.uvIndexMax ?? currentHourEntry?.uvIndex ?? 0}
+              pressureMsl={weather.current.pressureMsl}
+              hourly={weather.hourly}
+              nowEpoch={nowEpoch}
+              humidity={weather.current.relativeHumidity}
+              dewPointC={currentHourEntry?.dewPoint ?? 0}
+              tempUnit={temperatureUnit}
+              unitSuffix={unitSuffix}
+              visibilityMeters={currentHourEntry?.visibility ?? null}
+              cloudCover={weather.current.cloudCover}
+              cloudLow={currentHourEntry?.cloudCoverLow ?? 0}
+              cloudMid={currentHourEntry?.cloudCoverMid ?? 0}
+              cloudHigh={currentHourEntry?.cloudCoverHigh ?? 0}
+            />
 
             <GlassCard onClick={onAdvancedDetailsClick} ariaLabel={STRINGS.view_all_details}>
-              <div className="flex w-full items-center justify-between gap-3">
-                <span className="text-[16px] font-semibold leading-[22px] text-white">
-                  {STRINGS.view_all_details}
-                </span>
-                <ArrowLeft className="h-5 w-5 shrink-0 text-white/78" aria-hidden="true" />
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex min-w-0 items-center gap-3.5">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#F6C453]/14 text-[#F6C453]">
+                    <Compass className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[16px] font-semibold text-white">
+                      {STRINGS.view_all_details}
+                    </p>
+                    <p className="mt-0.5 truncate text-[12px] text-white/65">
+                      الرياح على 180 م · حرارة ورطوبة التربة · الإشعاع الشمسي · مؤشرات العواصف
+                    </p>
+                  </div>
+                </div>
+                <ArrowLeft className="h-5 w-5 shrink-0 text-white/75" strokeWidth={2} aria-hidden="true" />
               </div>
             </GlassCard>
           </div>
         </div>
       </div>
 
-      <footer className="mt-8 w-full text-center text-[11px] font-medium text-white/60">
+      <footer className="mt-10 w-full text-center text-[12px] font-medium text-white/55">
         {STRINGS.copyright}
       </footer>
+    </div>
+  );
+}
+
+function HomeSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-label={STRINGS.locating}
+      className="mx-auto flex w-full max-w-[1240px] flex-1 flex-col px-4 pt-10 sm:px-6 lg:px-8 lg:pt-16"
+    >
+      <div className="animate-skeleton h-4 w-48 rounded-full bg-white/18" />
+      <div className="animate-skeleton mt-3 h-11 w-64 rounded-2xl bg-white/20" />
+      <div className="mt-8 flex items-end gap-6">
+        <div className="animate-skeleton h-28 w-40 rounded-3xl bg-white/20 sm:h-36 sm:w-52" />
+        <div className="flex flex-col gap-3 pb-2">
+          <div className="animate-skeleton h-7 w-40 rounded-xl bg-white/18" />
+          <div className="animate-skeleton h-4 w-56 rounded-full bg-white/14" />
+        </div>
+      </div>
+      <div className="animate-skeleton glass-panel mt-12 h-64 w-full" />
+      <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <div className="animate-skeleton glass-panel h-80 lg:col-span-5" />
+        <div className="animate-skeleton glass-panel h-80 lg:col-span-7" />
+      </div>
+      <span className="sr-only">{STRINGS.locating}</span>
     </div>
   );
 }
@@ -317,6 +230,7 @@ interface EmptyStateMessageProps {
   errorKey: StringKey | null;
   onSearchClick: () => void;
   onRetryLocation: () => void;
+  onSelectCity: (city: GeoLocation) => void;
 }
 
 function EmptyStateMessage({
@@ -324,6 +238,7 @@ function EmptyStateMessage({
   errorKey,
   onSearchClick,
   onRetryLocation,
+  onSelectCity,
 }: EmptyStateMessageProps) {
   let message: string = STRINGS.location_permission_message;
   if (permanentlyDenied) {
@@ -333,33 +248,56 @@ function EmptyStateMessage({
   }
 
   return (
-    <div className="flex flex-1 items-center justify-center py-20">
-      <div className="w-full max-w-md">
-        <GlassCard strong className="p-6">
-          <div className="flex w-full flex-col items-center text-center">
-            <h1 className="text-[22px] font-bold text-white">{STRINGS.app_name}</h1>
-            <p className="mt-2 text-[16px] leading-[24px] text-white/95">{message}</p>
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+    <div className="mx-auto flex w-full max-w-[1240px] flex-1 flex-col items-center justify-center px-4 py-12 sm:px-6">
+      <div className="w-full max-w-lg">
+        <GlassCard strong className="p-7 text-center sm:p-9">
+          <h1 className="text-[32px] leading-tight font-bold tracking-[-0.015em] text-white sm:text-[38px]">
+            {STRINGS.app_name}
+          </h1>
+          <p className="mt-3 text-[15px] leading-[1.7] text-white/82">{message}</p>
+
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={onSearchClick}
+              className="inline-flex min-h-[46px] items-center gap-2 rounded-full bg-[#F6C453] px-6 text-[14px] font-bold text-[#111622] transition-colors hover:bg-[#FFD26E]"
+            >
+              <Search className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
+              <span>{STRINGS.search_title}</span>
+            </button>
+            {!permanentlyDenied && (
               <button
                 type="button"
-                onClick={onSearchClick}
-                className="rounded-full bg-[#FFC857] px-5 py-2.5 text-[14px] font-semibold text-[#1B1035] transition-colors duration-150 hover:bg-[#FFB300]"
+                onClick={onRetryLocation}
+                className="inline-flex min-h-[46px] items-center gap-2 rounded-full border border-white/28 bg-white/[0.08] px-5 text-[14px] font-semibold text-white transition-colors hover:border-white/45 hover:bg-white/[0.16]"
               >
-                {STRINGS.search_title}
+                <LocateFixed className="h-4 w-4 text-[#F6C453]" strokeWidth={2} aria-hidden="true" />
+                <span>{STRINGS.use_my_location}</span>
               </button>
-              {!permanentlyDenied && (
+            )}
+          </div>
+
+          <div className="mt-7 border-t border-white/[0.12] pt-5">
+            <p className="text-[12px] font-semibold text-white/60">أو اختر مدينة مباشرة</p>
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+              {QUICK_CITIES.slice(0, 6).map((city) => (
                 <button
+                  key={city.id}
                   type="button"
-                  onClick={onRetryLocation}
-                  className="rounded-full border border-white/45 bg-white/[0.08] px-5 py-2.5 text-[14px] font-semibold text-white transition-colors duration-150 hover:bg-white/[0.18]"
+                  onClick={() => onSelectCity(city)}
+                  className="min-h-[38px] rounded-xl border border-white/[0.14] bg-white/[0.06] px-3.5 text-[13px] font-medium text-white/90 transition-colors hover:border-[#F6C453]/55 hover:bg-white/[0.14] hover:text-white"
                 >
-                  {STRINGS.use_my_location}
+                  {city.name}
                 </button>
-              )}
+              ))}
             </div>
           </div>
         </GlassCard>
       </div>
+
+      <footer className="mt-10 w-full text-center text-[12px] font-medium text-white/55">
+        {STRINGS.copyright}
+      </footer>
     </div>
   );
 }

@@ -1,6 +1,8 @@
+import { Sun, Sunrise, Sunset } from 'lucide-react';
 import { useId } from 'react';
 import { STRINGS } from '../config/strings';
 import { clockTime } from '../utils/formatters';
+import { formatDurationArabic, getMoonPhaseLabel } from '../utils/weatherMetrics';
 import { GlassCard } from './GlassCard';
 import { MoonPhaseSvg } from './MoonPhaseSvg';
 
@@ -10,89 +12,8 @@ interface SunMoonCardProps {
   nowEpochSeconds: number;
   sunriseEpochSeconds: number;
   sunsetEpochSeconds: number;
+  daylightDurationSeconds: number;
   moonPhaseFraction: number | null;
-}
-
-function getMoonPhaseLabel(phase: number): string {
-  if (phase < 0.03 || phase > 0.97) return STRINGS.moon_new;
-  if (phase < 0.22) return STRINGS.moon_waxing_crescent;
-  if (phase < 0.28) return STRINGS.moon_first_quarter;
-  if (phase < 0.47) return STRINGS.moon_waxing_gibbous;
-  if (phase < 0.53) return STRINGS.moon_full;
-  if (phase < 0.72) return STRINGS.moon_waning_gibbous;
-  if (phase < 0.78) return STRINGS.moon_last_quarter;
-  return STRINGS.moon_waning_crescent;
-}
-
-function SunArc({
-  nowEpochSeconds,
-  sunriseEpochSeconds,
-  sunsetEpochSeconds,
-}: {
-  nowEpochSeconds: number;
-  sunriseEpochSeconds: number;
-  sunsetEpochSeconds: number;
-}) {
-  const uid = useId();
-  const gradId = `sun-arc-grad-${uid}`;
-
-  const dayLength = Math.max(1, sunsetEpochSeconds - sunriseEpochSeconds);
-  const progress = Math.max(0, Math.min(1, (nowEpochSeconds - sunriseEpochSeconds) / dayLength));
-  const isOutsideDaylight =
-    nowEpochSeconds < sunriseEpochSeconds || nowEpochSeconds > sunsetEpochSeconds;
-
-  const w = 360;
-  const h = 84;
-  const rx = 156;
-  const ry = 62;
-  const cx = w / 2;
-  const cy = h - 8;
-
-  const startX = cx - rx;
-  const startY = cy;
-  const endX = cx + rx;
-  const endY = cy;
-
-  const angleRad = Math.PI + Math.PI * progress;
-  const sunX = cx + rx * Math.cos(angleRad);
-  const sunY = cy + ry * Math.sin(angleRad);
-
-  const trackPath = `M ${startX} ${startY} A ${rx} ${ry} 0 0 1 ${endX} ${endY}`;
-  const activePath = `M ${startX} ${startY} A ${rx} ${ry} 0 0 1 ${sunX.toFixed(2)} ${sunY.toFixed(2)}`;
-
-  return (
-    <div dir="ltr" className="w-full">
-      <svg viewBox={`0 0 ${w} ${h}`} className="h-[80px] w-full overflow-visible" aria-hidden="true">
-        <defs>
-          <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#FFC857" />
-            <stop offset="100%" stopColor="#FFF3C4" />
-          </linearGradient>
-        </defs>
-        <path
-          d={trackPath}
-          fill="none"
-          stroke="rgba(255,255,255,0.22)"
-          strokeWidth={4}
-          strokeLinecap="round"
-        />
-        {!isOutsideDaylight && (
-          <>
-            {progress > 0.005 && (
-              <path
-                d={activePath}
-                fill="none"
-                stroke={`url(#${gradId})`}
-                strokeWidth={4}
-                strokeLinecap="round"
-              />
-            )}
-            <circle cx={sunX} cy={sunY} r={7.5} fill="#FFF6D8" />
-          </>
-        )}
-      </svg>
-    </div>
-  );
 }
 
 export function SunMoonCard({
@@ -101,48 +22,233 @@ export function SunMoonCard({
   nowEpochSeconds,
   sunriseEpochSeconds,
   sunsetEpochSeconds,
+  daylightDurationSeconds,
   moonPhaseFraction,
 }: SunMoonCardProps) {
-  return (
-    <GlassCard>
-      <h2 className="text-[16px] font-semibold leading-[22px] text-white/78">
-        {STRINGS.sun_and_moon}
-      </h2>
+  const uid = useId();
+  const daylightSpan = Math.max(1, sunsetEpochSeconds - sunriseEpochSeconds);
+  const isDaytime =
+    sunriseEpochSeconds > 0 &&
+    sunsetEpochSeconds > sunriseEpochSeconds &&
+    nowEpochSeconds >= sunriseEpochSeconds &&
+    nowEpochSeconds <= sunsetEpochSeconds;
 
-      <div className="mt-3">
-        <SunArc
-          nowEpochSeconds={nowEpochSeconds}
-          sunriseEpochSeconds={sunriseEpochSeconds}
-          sunsetEpochSeconds={sunsetEpochSeconds}
-        />
+  const rawProgress = (nowEpochSeconds - sunriseEpochSeconds) / daylightSpan;
+  const progress = Math.max(0, Math.min(1, rawProgress));
+
+  // Panoramic sine-like solar trajectory inside viewBox 0 0 360 106 (RTL: sunrise right -> sunset left)
+  const width = 360;
+  const startX = width - 28;
+  const endX = 28;
+  const horizonY = 86;
+  const arcPeakY = 18;
+  const arcSpanX = endX - startX;
+  const amplitude = horizonY - arcPeakY;
+
+  const pointAt = (t: number) => {
+    const x = startX + t * arcSpanX;
+    const y = horizonY - Math.sin(t * Math.PI) * amplitude;
+    return { x, y };
+  };
+
+  const steps = 48;
+  const fullArcParts: string[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const pt = pointAt(i / steps);
+    fullArcParts.push(`${i === 0 ? 'M' : 'L'} ${pt.x.toFixed(2)} ${pt.y.toFixed(2)}`);
+  }
+  const fullArcPath = fullArcParts.join(' ');
+
+  const sunPt = pointAt(progress);
+  const traveledSteps = Math.max(1, Math.round(progress * steps));
+  const traveledParts: string[] = [];
+  for (let i = 0; i <= traveledSteps; i++) {
+    const t = Math.min(progress, (i / traveledSteps) * progress);
+    const pt = pointAt(t);
+    traveledParts.push(`${i === 0 ? 'M' : 'L'} ${pt.x.toFixed(2)} ${pt.y.toFixed(2)}`);
+  }
+  const traveledArcPath = isDaytime ? traveledParts.join(' ') : '';
+  const traveledAreaPath = isDaytime
+    ? `${traveledArcPath} L ${sunPt.x.toFixed(2)} ${horizonY} L ${startX} ${horizonY} Z`
+    : '';
+
+  let statusLine = '';
+  if (isDaytime) {
+    statusLine = `المتبقي للغروب ${formatDurationArabic(sunsetEpochSeconds - nowEpochSeconds)}`;
+  } else if (nowEpochSeconds < sunriseEpochSeconds && sunriseEpochSeconds > 0) {
+    statusLine = `الشروق بعد ${formatDurationArabic(sunriseEpochSeconds - nowEpochSeconds)}`;
+  } else if (sunsetEpochSeconds > 0) {
+    statusLine = 'بعد الغروب';
+  }
+
+  const effectiveDaylight =
+    daylightDurationSeconds > 0 ? daylightDurationSeconds : Math.max(0, sunsetEpochSeconds - sunriseEpochSeconds);
+  const clipId = `sun-clip-${uid}`;
+  const fillGradId = `sun-fill-${uid}`;
+  const glowId = `sun-orb-glow-${uid}`;
+
+  return (
+    <GlassCard as="section" ariaLabel={STRINGS.sun_and_moon}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-[13px] font-semibold text-white/70">
+          <Sun className="h-4 w-4 text-[#F6C453]" strokeWidth={2} aria-hidden="true" />
+          <h2>{STRINGS.sun_and_moon}</h2>
+        </div>
+        {statusLine && (
+          <span className="text-[12px] font-semibold text-[#FFD26E] tabular-nums">
+            {statusLine}
+          </span>
+        )}
       </div>
 
-      {/* Forced LTR so sunrise aligns with the left arc start and sunset with the right arc end */}
-      <div dir="ltr" className="mt-1 flex w-full items-start justify-between">
-        <div className="flex flex-1 flex-col items-start">
-          <span className="text-[12px] font-medium text-white/55">{STRINGS.sunrise}</span>
-          <span dir="rtl" className="text-[16px] font-semibold text-white tabular-nums">
+      {/* Panoramic solar trajectory SVG */}
+      <div dir="ltr" className="mt-3 w-full">
+        <svg
+          viewBox={`0 0 ${width} 106`}
+          aria-hidden="true"
+          className="h-auto w-full max-w-full overflow-visible"
+        >
+          <defs>
+            <linearGradient id={fillGradId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#F6C453" stopOpacity="0.34" />
+              <stop offset="100%" stopColor="#F6C453" stopOpacity="0" />
+            </linearGradient>
+            <radialGradient id={glowId} cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#FFE8A3" stopOpacity="0.8" />
+              <stop offset="55%" stopColor="#F6C453" stopOpacity="0.22" />
+              <stop offset="100%" stopColor="#F6C453" stopOpacity="0" />
+            </radialGradient>
+            <clipPath id={clipId}>
+              <rect x="0" y="0" width={width} height={horizonY} />
+            </clipPath>
+          </defs>
+
+          {/* Subtle sub-horizon dashed tails */}
+          <path
+            d={`M ${width - 8} ${horizonY + 14} Q ${width - 18} ${horizonY + 10} ${startX} ${horizonY}`}
+            fill="none"
+            stroke="rgba(255,255,255,0.16)"
+            strokeWidth="1.6"
+            strokeDasharray="3 4"
+          />
+          <path
+            d={`M ${endX} ${horizonY} Q 18 ${horizonY + 10} 8 ${horizonY + 14}`}
+            fill="none"
+            stroke="rgba(255,255,255,0.16)"
+            strokeWidth="1.6"
+            strokeDasharray="3 4"
+          />
+
+          {/* Horizon baseline */}
+          <line
+            x1="8"
+            y1={horizonY}
+            x2={width - 8}
+            y2={horizonY}
+            stroke="rgba(255,255,255,0.18)"
+            strokeWidth="1.2"
+          />
+
+          {/* Remaining solar path */}
+          <path
+            d={fullArcPath}
+            fill="none"
+            stroke="rgba(255,255,255,0.22)"
+            strokeWidth="2"
+            strokeDasharray="4 5"
+          />
+
+          {/* Elapsed golden daylight fill & stroke */}
+          <g clipPath={`url(#${clipId})`}>
+            {traveledAreaPath && <path d={traveledAreaPath} fill={`url(#${fillGradId})`} />}
+            {traveledArcPath && (
+              <path
+                d={traveledArcPath}
+                fill="none"
+                stroke="#F6C453"
+                strokeWidth="2.8"
+                strokeLinecap="round"
+              />
+            )}
+          </g>
+
+          {/* Sunrise & sunset anchor markers */}
+          <circle cx={startX} cy={horizonY} r="3.4" fill="#F6C453" />
+          <circle cx={endX} cy={horizonY} r="3.4" fill="#FB923C" />
+
+          {/* Luminous live sun orb when above horizon */}
+          {isDaytime && (
+            <g>
+              <line
+                x1={sunPt.x}
+                y1={sunPt.y}
+                x2={sunPt.x}
+                y2={horizonY}
+                stroke="rgba(246,196,83,0.28)"
+                strokeWidth="1"
+                strokeDasharray="2 3"
+              />
+              <circle cx={sunPt.x} cy={sunPt.y} r="17" fill={`url(#${glowId})`} />
+              <circle
+                cx={sunPt.x}
+                cy={sunPt.y}
+                r="6.5"
+                fill="#FFF6D6"
+                stroke="#F6C453"
+                strokeWidth="2.4"
+              />
+            </g>
+          )}
+        </svg>
+      </div>
+
+      {/* Sunrise / Daylight / Sunset + Moon phase strip */}
+      <div className="mt-1 grid grid-cols-3 items-center gap-2 border-b border-white/[0.10] pb-4 text-[13px]">
+        <div className="flex flex-col items-start">
+          <span className="flex items-center gap-1.5 text-[11px] font-medium text-white/60">
+            <Sunrise className="h-3.5 w-3.5 text-[#F6C453]" strokeWidth={2} aria-hidden="true" />
+            {STRINGS.sunrise}
+          </span>
+          <span className="mt-0.5 font-semibold text-white tabular-nums">
             {clockTime(sunriseIso)}
           </span>
         </div>
-        <div className="flex flex-1 flex-col items-end">
-          <span className="text-[12px] font-medium text-white/55">{STRINGS.sunset}</span>
-          <span dir="rtl" className="text-[16px] font-semibold text-white tabular-nums">
+
+        <div className="flex flex-col items-center text-center">
+          <span className="text-[11px] font-medium text-white/60">
+            {STRINGS.daylight_duration}
+          </span>
+          <span className="mt-0.5 font-semibold text-white tabular-nums">
+            {effectiveDaylight > 0 ? formatDurationArabic(effectiveDaylight) : '—'}
+          </span>
+        </div>
+
+        <div className="flex flex-col items-end text-end">
+          <span className="flex items-center gap-1.5 text-[11px] font-medium text-white/60">
+            {STRINGS.sunset}
+            <Sunset className="h-3.5 w-3.5 text-[#FB923C]" strokeWidth={2} aria-hidden="true" />
+          </span>
+          <span className="mt-0.5 font-semibold text-white tabular-nums">
             {clockTime(sunsetIso)}
           </span>
         </div>
       </div>
 
       {moonPhaseFraction !== null && (
-        <>
-          <hr className="my-4 border-t border-white/20" />
-          <div className="flex w-full items-center gap-3">
+        <div className="mt-3.5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
             <MoonPhaseSvg phaseFraction={moonPhaseFraction} size={34} />
-            <span className="flex-1 text-[14px] text-white">
-              {getMoonPhaseLabel(moonPhaseFraction)}
-            </span>
+            <div>
+              <p className="text-[11px] font-medium text-white/55">{STRINGS.moon_phase}</p>
+              <p className="text-[14px] font-semibold text-white">
+                {getMoonPhaseLabel(moonPhaseFraction)}
+              </p>
+            </div>
           </div>
-        </>
+          <span className="text-[12px] font-medium text-white/60 tabular-nums">
+            إضاءة {Math.round((1 - Math.abs(moonPhaseFraction - 0.5) * 2) * 100)}%
+          </span>
+        </div>
       )}
     </GlassCard>
   );

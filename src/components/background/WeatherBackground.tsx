@@ -17,19 +17,24 @@ interface BackgroundLayer {
 interface WeatherBackgroundProps {
   condition: WeatherCondition | null;
   timeOfDay: TimeOfDay | null;
+  dimmed?: boolean;
 }
 
 const CROSSFADE_MS = 700;
-const DEFAULT_SCRIM_CLASS = 'bg-gradient-to-b from-black/18 via-black/18 to-black/50';
+const DEFAULT_SCRIM_CLASS = 'bg-gradient-to-b from-black/22 via-black/14 to-black/58';
 
 /**
  * Displays the single active photographic WebP background matching the current
- * `(condition, timeOfDay)` pair. Loads only the required asset on demand via
- * a bounded LRU cache, performs a smooth opacity crossfade on transitions,
- * releases the previous DOM layer once the fade completes, and omits all
- * legacy programmatic Canvas/particle effects.
+ * `(condition, timeOfDay)` pair across the entire app shell. Loads only the
+ * required asset on demand via a bounded LRU cache, performs a smooth opacity
+ * crossfade on transitions, releases the previous DOM layer once the fade
+ * completes, and adds a calm frosted dim veil on focused sub-screens.
  */
-export function WeatherBackground({ condition, timeOfDay }: WeatherBackgroundProps) {
+export function WeatherBackground({
+  condition,
+  timeOfDay,
+  dimmed = false,
+}: WeatherBackgroundProps) {
   const resolved =
     condition !== null && timeOfDay !== null
       ? resolveBackgroundEntry(condition, timeOfDay)
@@ -123,11 +128,7 @@ export function WeatherBackground({ condition, timeOfDay }: WeatherBackgroundPro
       if (rafInnerId !== null) window.cancelAnimationFrame(rafInnerId);
       if (cleanupTimer !== null) window.clearTimeout(cleanupTimer);
     };
-  }, [
-    asset,
-    resolved?.requested.arabicLabel,
-    targetKey,
-  ]);
+  }, [asset, resolved?.requested.arabicLabel, targetKey]);
 
   const scrimClass = activeLayer?.scrimClass ?? asset?.scrimClass ?? DEFAULT_SCRIM_CLASS;
 
@@ -135,7 +136,7 @@ export function WeatherBackground({ condition, timeOfDay }: WeatherBackgroundPro
     <div
       dir="ltr"
       aria-hidden="true"
-      className="fixed inset-0 z-0 overflow-hidden bg-[#0A3B93] pointer-events-none select-none"
+      className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#080D16] select-none"
     >
       {previousLayer && (
         <img
@@ -170,8 +171,18 @@ export function WeatherBackground({ condition, timeOfDay }: WeatherBackgroundPro
         />
       )}
 
-      {/* Per-scene contrast scrim preserving photographic sky while keeping white glass UI legible */}
-      <div className={`absolute inset-0 ${scrimClass}`} />
+      {/* Per-scene calibrated contrast scrim preserving the photographic sky */}
+      <div className={`absolute inset-0 transition-opacity duration-500 ${scrimClass}`} />
+
+      {/* Subtle directional vignette protecting top navigation and lower forecast legibility */}
+      <div className="absolute inset-0 bg-gradient-to-b from-[#060B14]/38 via-transparent to-[#060B14]/68" />
+
+      {/* Calm frosted veil used on focused sub-screens so the live sky remains continuous */}
+      <div
+        className={`absolute inset-0 bg-[#060A12]/62 backdrop-blur-md transition-opacity duration-300 ease-out motion-reduce:transition-none ${
+          dimmed ? 'opacity-100' : 'opacity-0'
+        }`}
+      />
     </div>
   );
 }
