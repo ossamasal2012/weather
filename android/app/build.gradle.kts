@@ -45,8 +45,8 @@ android {
         // Bump versionCode by exactly +1 on every release you push (and keep
         // APP_VERSION_NAME / APP_VERSION_CODE in src/config/constants.ts synced).
         // ---------------------------------------------------------------------
-        versionCode = 7
-        versionName = "1.1.5"
+        versionCode = 13
+        versionName = "1.2.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
